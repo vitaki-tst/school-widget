@@ -21,6 +21,13 @@ class ScheduleWidget : AppWidgetProvider() {
             "08:15", "09:00", "09:55", "10:50",
             "11:40", "12:25", "13:15", "14:10"
         )
+
+        // Настоящее расписание класса по дням недели.
+        // Порядок уроков = порядок времён. Если дня нет — работает старый способ.
+        private val weekSchedule = mapOf(
+            "четверг" to listOf("Физика", "Геометрия", "География", "Алгебра", "Биология"),
+            "пятница" to listOf("Информатика", "Алгебра", "Физкультура", "Английский язык", "Литература", "Классный час")
+        )
     }
 
     override fun onUpdate(
@@ -54,13 +61,28 @@ class ScheduleWidget : AppWidgetProvider() {
         }
     }
 
+    // Подбираем время урока для предмета по расписанию дня
+    private fun timeFor(subject: String, schedule: List<String>, used: MutableSet<Int>): String {
+        var idx = schedule.indexOfFirst { it.equals(subject, ignoreCase = true) }
+        if (idx == -1) {
+            idx = schedule.indexOfFirst {
+                it.lowercase().contains(subject.lowercase()) ||
+                    subject.lowercase().contains(it.lowercase())
+            }
+        }
+        val slot = if (idx != -1 && idx !in used) idx else {
+            (0 until lessonTimes.size).firstOrNull { it !in used } ?: return "—"
+        }
+        used.add(slot)
+        return lessonTimes.getOrElse(slot) { "—" }
+    }
+
     private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_layout)
         views.setTextViewText(R.id.day_title, "Загружаю…")
         hideAllCubes(views)
         views.setViewVisibility(R.id.full_text, View.GONE)
 
-        // Тап по заголовку дня = показать всю домашку
         val toggle = PendingIntent.getBroadcast(
             context, 1000,
             Intent(context, ScheduleWidget::class.java).setAction(ACTION_TOGGLE),
@@ -83,6 +105,16 @@ class ScheduleWidget : AppWidgetProvider() {
             val updated = RemoteViews(context.packageName, R.layout.widget_layout)
             updated.setTextViewText(R.id.day_title, "📚 " + data.dayTitle)
 
+            // Определяем день недели из заголовка ("Четверг - 24.12")
+            val dayName = data.dayTitle.substringBefore(" ").lowercase().trim()
+            val schedule = weekSchedule[dayName] ?: emptyList()
+
+            val used = mutableSetOf<Int>()
+            val timeTexts = mutableListOf<String>()
+            for (s in data.subjects) {
+                timeTexts.add(timeFor(s.name, schedule, used))
+            }
+
             val cubes = listOf(
                 R.id.cube1, R.id.cube2, R.id.cube3, R.id.cube4,
                 R.id.cube5, R.id.cube6, R.id.cube7, R.id.cube8
@@ -90,10 +122,8 @@ class ScheduleWidget : AppWidgetProvider() {
             for (i in cubes.indices) {
                 if (i < data.subjects.size) {
                     updated.setViewVisibility(cubes[i], View.VISIBLE)
-                    val time = lessonTimes.getOrElse(i) { "" }
-                    updated.setTextViewText(cubes[i], time + "\n" + data.subjects[i].name)
+                    updated.setTextViewText(cubes[i], timeTexts[i] + "\n" + data.subjects[i].name)
 
-                    // Тап по кубу = показать задание только этого предмета
                     val subjectIntent = Intent(context, ScheduleWidget::class.java)
                         .setAction(ACTION_SUBJECT)
                         .putExtra(EXTRA_INDEX, i)
