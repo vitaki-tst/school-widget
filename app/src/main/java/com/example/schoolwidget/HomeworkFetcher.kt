@@ -6,10 +6,12 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
+data class SubjectTask(val name: String, val task: String)
+
 data class HomeworkData(
     val dayTitle: String,
-    val text: String,
-    val subjects: List<String>
+    val allText: String,
+    val subjects: List<SubjectTask>
 )
 
 object HomeworkFetcher {
@@ -20,8 +22,6 @@ object HomeworkFetcher {
         "(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*[–—-]\\s*\\d{1,2}\\.\\d{1,2}"
     )
 
-    // Список предметов, по которым режем текст на кубы.
-    // Если какой-то предмет назвается иначе — просто добавь его сюда.
     private val subjectNames = listOf(
         "Алгебра", "Геометрия", "Вероятность и статистика", "География",
         "Физика", "Биология", "Химия", "История", "Обществознание",
@@ -63,7 +63,6 @@ object HomeworkFetcher {
             val dayName = day.substringBefore(" ").lowercase()
 
             if (dayName != tomorrowName.lowercase()) continue
-            // Дата может быть с нулём или без: 5.1 и 05.01 — сравниваем числа
             val datePart = day.substringAfter("-", "").trim()
             val dayDate = datePart.split(".")
             val tomDate = tomorrowStr.split(".")
@@ -81,7 +80,11 @@ object HomeworkFetcher {
             var chunk = text.substring(start, end).trim()
             chunk = chunk.replace("Без задания", "").trim()
 
-            // Достаём предметы в порядке появления в тексте
+            if (chunk.isEmpty()) {
+                return HomeworkData(day, "Заданий нет", emptyList())
+            }
+
+            // Режем текст на задания по предметам
             val lower = chunk.lowercase()
             val found = mutableListOf<Pair<Int, String>>()
             for (name in subjectNames) {
@@ -89,16 +92,24 @@ object HomeworkFetcher {
                 if (idx >= 0) found.add(idx to name)
             }
             found.sortBy { it.first }
-            val subjects = mutableListOf<String>()
-            for (p in found) if (p.second !in subjects) subjects.add(p.second)
 
-            if (chunk.isEmpty()) {
-                return HomeworkData(day, "Заданий нет", emptyList())
+            val subjects = mutableListOf<SubjectTask>()
+            for (i in found.indices) {
+                val startPos = found[i].first + found[i].second.length
+                val endPos = if (i + 1 < found.size) found[i + 1].first else chunk.length
+                var task = chunk.substring(startPos, endPos).trim()
+                task = task.replace("Без задания", "").trim()
+                subjects.add(SubjectTask(found[i].second, task))
             }
+
             return HomeworkData(day, chunk, subjects)
         }
 
-        return HomeworkData("Завтра ($tomorrowName)", "Нет в сохранённой странице — открой приложение", emptyList())
+        return HomeworkData(
+            "Завтра ($tomorrowName)",
+            "Нет в сохранённой странице — открой приложение",
+            emptyList()
+        )
     }
 
     private fun getDayName(dayOfWeek: Int): String = when (dayOfWeek) {
