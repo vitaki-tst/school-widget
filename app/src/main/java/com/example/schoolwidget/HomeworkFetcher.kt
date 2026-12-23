@@ -4,7 +4,6 @@ import android.webkit.CookieManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
 
 object HomeworkFetcher {
     const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
@@ -20,7 +19,7 @@ object HomeworkFetcher {
             else parse(html)
         }
     } catch (e: Exception) {
-        "Ошибка: \${e.message}"
+        "Ошибка: ${e.message}"
     }
 
     private fun parse(html: String): String {
@@ -28,28 +27,30 @@ object HomeworkFetcher {
         val result = StringBuilder()
         var foundAny = false
 
-        // Ищем заголовки дат (формат "Четверг - 24.12")
-        doc.select("h3, .title, .date-header").forEach { dateEl ->
+        // Заголовки дат вида "Четверг - 24.12"
+        val dateRegex = Regex("^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*-\\s*\\d{1,2}\\.\\d{1,2}$")
+
+        for (dateEl in doc.select("h3, h2, .title, .date-header, strong, b")) {
             val dateText = dateEl.text().trim()
-            if (dateText.matches(Regex("^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s-\\s\\d{1,2}\\.\\d{1,2}\$"))) {
-                val dateBlock = dateEl.nextElementSibling()
-                if (dateBlock != null) {
-                    val items = dateBlock.select("div, li, .subject-row")
-                    if (items.isNotEmpty()) {
-                        result.appendLine("📅 \$dateText").appendLine()
-                        foundAny = true
-                        items.forEach { item ->
-                            val subject = item.select("b, strong, .subject-name").firstOrNull()?.text()
-                            val task = item.select(".task-text, p, .description").firstOrNull()?.text()
-                                ?: item.text().replace(subject ?: "", "").trim()
-                            if (!subject.isNullOrBlank() && task.isNotBlank()) {
-                                result.appendLine("📚 $subject: $task")
-                            }
-                        }
-                        result.appendLine()
-                    }
+            if (!dateRegex.matches(dateText)) continue
+            foundAny = true
+            result.appendLine(dateText)
+
+            var node: org.jsoup.nodes.Element? = dateEl.nextElementSibling()
+            var count = 0
+            while (node != null && count < 12) {
+                val text = node.text().trim()
+                if (dateRegex.matches(text)) break
+                if (text.isNotEmpty() && text.length < 400) {
+                    result.appendLine("  $text")
+                    count++
                 }
+                node = node.nextElementSibling()
             }
+            result.appendLine()
         }
 
-        return if (foundAny) result.toString() else "Заданий на ближайшие дни не найдено"
+        return if (foundAny) result.toString()
+        else "Домашка не найдена в тексте страницы — пришли скриншот, поправлю парсер"
+    }
+}
