@@ -1,30 +1,22 @@
 package com.example.schoolwidget
 
-import android.webkit.CookieManager
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import android.content.Context
 import org.jsoup.Jsoup
+import java.io.File
 
 object HomeworkFetcher {
     const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
 
-    // Заголовок дня вида "Четверг - 24.12"
     private val dayRegex = Regex(
         "^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*-\\s*\\d{1,2}\\.\\d{1,2}$"
     )
-    // Эти дни не показываем
     private val skipDays = setOf("суббота", "воскресенье")
 
-    fun fetch(): String = try {
-        val cookies = CookieManager.getInstance().getCookie(HOMEWORK_URL)
-        val builder = Request.Builder().url(HOMEWORK_URL)
-        if (!cookies.isNullOrBlank()) builder.addHeader("Cookie", cookies)
-        OkHttpClient().newCall(builder.build()).execute().use { resp ->
-            val html = resp.body?.string().orEmpty()
-            if (cookies.isNullOrBlank() || !resp.isSuccessful)
-                "Нет сессии — открой приложение и войди через Госуслуги"
-            else parse(html)
-        }
+    fun fetch(context: Context): String = try {
+        val file = File(context.filesDir, "page.html")
+        if (!file.exists() || file.length() < 100)
+            "Открой приложение и подожди, пока загрузится дневник"
+        else parse(file.readText(Charsets.UTF_8))
     } catch (e: Exception) {
         "Ошибка: ${e.message}"
     }
@@ -44,7 +36,6 @@ object HomeworkFetcher {
             foundAny = true
             result.appendLine("📅 $text")
 
-            // Собираем блоки до следующего заголовка дня
             var node: org.jsoup.nodes.Element? = el.nextElementSibling()
             var guard = 0
             while (node != null && guard < 40) {
@@ -58,6 +49,6 @@ object HomeworkFetcher {
         }
 
         return if (foundAny) result.toString()
-        else "Домашка не найдена — открой приложение и проверь страницу"
+        else "Домашка не найдена на сохранённой странице — открой приложение, прокрути дневник и попробуй снова"
     }
 }
