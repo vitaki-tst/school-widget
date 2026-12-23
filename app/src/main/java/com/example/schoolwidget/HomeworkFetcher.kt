@@ -6,11 +6,11 @@ import okhttp3.Request
 import org.jsoup.Jsoup
 
 object HomeworkFetcher {
-    // Проверь точный адрес страницы с домашкой в Дневнике
-    const val HOMEWORK_URL = "https://dnevnik.ru/homework/"
+    // Дневник школы — КИАСУО
+    const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
 
     fun fetch(): String = try {
-        val cookies = CookieManager.getInstance().getCookie("https://dnevnik.ru")
+        val cookies = CookieManager.getInstance().getCookie("https://pwa.kiasuo.ru")
         val builder = Request.Builder().url(HOMEWORK_URL)
         if (!cookies.isNullOrBlank()) builder.addHeader("Cookie", cookies)
         OkHttpClient().newCall(builder.build()).execute().use { resp ->
