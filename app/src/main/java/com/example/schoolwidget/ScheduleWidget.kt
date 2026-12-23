@@ -13,6 +13,8 @@ class ScheduleWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_TOGGLE = "com.example.schoolwidget.TOGGLE"
+        const val ACTION_SUBJECT = "com.example.schoolwidget.SUBJECT"
+        const val EXTRA_INDEX = "index"
 
         // Времена начала уроков (1 смена)
         private val lessonTimes = listOf(
@@ -33,16 +35,22 @@ class ScheduleWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_TOGGLE) {
-            val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("expanded", !prefs.getBoolean("expanded", false)).apply()
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, ScheduleWidget::class.java)
-            )
-            for (id in ids) {
-                updateOne(context, manager, id)
-            }
+        val action = intent.action ?: return
+        val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+
+        when (action) {
+            ACTION_TOGGLE -> prefs.edit().putInt("selected", -1).apply()
+            ACTION_SUBJECT -> prefs.edit()
+                .putInt("selected", intent.getIntExtra(EXTRA_INDEX, 0)).apply()
+            else -> return
+        }
+
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, ScheduleWidget::class.java)
+        )
+        for (id in ids) {
+            updateOne(context, manager, id)
         }
     }
 
@@ -52,11 +60,13 @@ class ScheduleWidget : AppWidgetProvider() {
         hideAllCubes(views)
         views.setViewVisibility(R.id.full_text, View.GONE)
 
+        // Тап по заголовку дня = показать всю домашку
         val toggle = PendingIntent.getBroadcast(
-            context, 0,
+            context, 1000,
             Intent(context, ScheduleWidget::class.java).setAction(ACTION_TOGGLE),
             PendingIntent.FLAG_IMMUTABLE
         )
+        views.setOnClickPendingIntent(R.id.day_title, toggle)
         views.setOnClickPendingIntent(R.id.widget_root, toggle)
         manager.updateAppWidget(id, views)
 
@@ -68,7 +78,7 @@ class ScheduleWidget : AppWidgetProvider() {
             }
 
             val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
-            val expanded = prefs.getBoolean("expanded", false)
+            val selected = prefs.getInt("selected", -1)
 
             val updated = RemoteViews(context.packageName, R.layout.widget_layout)
             updated.setTextViewText(R.id.day_title, "📚 " + data.dayTitle)
@@ -81,14 +91,29 @@ class ScheduleWidget : AppWidgetProvider() {
                 if (i < data.subjects.size) {
                     updated.setViewVisibility(cubes[i], View.VISIBLE)
                     val time = lessonTimes.getOrElse(i) { "" }
-                    updated.setTextViewText(cubes[i], time + "\n" + data.subjects[i])
+                    updated.setTextViewText(cubes[i], time + "\n" + data.subjects[i].name)
+
+                    // Тап по кубу = показать задание только этого предмета
+                    val subjectIntent = Intent(context, ScheduleWidget::class.java)
+                        .setAction(ACTION_SUBJECT)
+                        .putExtra(EXTRA_INDEX, i)
+                    val subjectTap = PendingIntent.getBroadcast(
+                        context, 2000 + i, subjectIntent,
+                        PendingIntent.FLAG_IMMUTABLE
+                    )
+                    updated.setOnClickPendingIntent(cubes[i], subjectTap)
                 } else {
                     updated.setViewVisibility(cubes[i], View.GONE)
                 }
             }
 
-            updated.setViewVisibility(R.id.full_text, if (expanded) View.VISIBLE else View.GONE)
-            updated.setTextViewText(R.id.full_text, data.text)
+            if (selected >= 0 && selected < data.subjects.size) {
+                val s = data.subjects[selected]
+                updated.setTextViewText(R.id.full_text, "📌 ${s.name}: ${s.task}")
+            } else {
+                updated.setTextViewText(R.id.full_text, data.allText)
+            }
+            updated.setViewVisibility(R.id.full_text, View.VISIBLE)
 
             manager.updateAppWidget(id, updated)
         }.start()
