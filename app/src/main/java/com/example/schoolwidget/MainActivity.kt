@@ -31,7 +31,7 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 view.evaluateJavascript("document.documentElement.outerHTML") { value ->
                     try {
-                        val html = org.json.JSONTokener(value).nextString().toString()
+                        val html = org.json.JSONTokener(value).nextValue().toString()
                         val stream = view.context.openFileOutput("page.html", Context.MODE_PRIVATE)
                         stream.write(html.toByteArray(Charsets.UTF_8))
                         stream.close()
