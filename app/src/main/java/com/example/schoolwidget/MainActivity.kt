@@ -16,7 +16,7 @@ class MainActivity : AppCompatActivity() {
         webView = WebView(this)
         webView.settings.apply {
             javaScriptEnabled = true
-            domStorageEnabled = true          // без этого PWA-сайты не работают
+            domStorageEnabled = true
             databaseEnabled = true
             loadsImagesAutomatically = true
             useWideViewPort = true
@@ -28,13 +28,27 @@ class MainActivity : AppCompatActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
         }
-        webView.webViewClient = WebViewClient()
-        webView.canGoBack()
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                // Сохраняем HTML готовой страницы — виджет будет парсить его
+                view.evaluateJavascript("document.documentElement.outerHTML") { value ->
+                    try {
+                        val html = org.json.JSONTokener(value).nextString() ?: return@evaluateJavascript
+                        openFileOutput("page.html", MODE_PRIVATE).use {
+                            it.write(html.toByteArray(Charsets.UTF_8))
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
         setContentView(webView)
         webView.loadUrl(HomeworkFetcher.HOMEWORK_URL)
     }
 
-    // Кнопка «назад» ходит по истории сайта, а не закрывает приложение сразу
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (this::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
