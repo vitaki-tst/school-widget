@@ -64,7 +64,7 @@ class ScheduleWidget : AppWidgetProvider() {
             val data = try {
                 HomeworkFetcher.fetch(context)
             } catch (e: Exception) {
-                HomeworkFetcher.HomeworkData("Ошибка", e.message ?: "", emptyList())
+                HomeworkData("Ошибка", e.message ?: "", emptyList())
             }
 
             val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
