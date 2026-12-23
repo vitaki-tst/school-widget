@@ -6,6 +6,12 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
+data class HomeworkData(
+    val dayTitle: String,
+    val text: String,
+    val subjects: List<String>
+)
+
 object HomeworkFetcher {
 
     const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
@@ -14,61 +20,85 @@ object HomeworkFetcher {
         "(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*[–—-]\\s*\\d{1,2}\\.\\d{1,2}"
     )
 
-    fun fetch(context: Context): String {
+    // Список предметов, по которым режем текст на кубы.
+    // Если какой-то предмет назвается иначе — просто добавь его сюда.
+    private val subjectNames = listOf(
+        "Алгебра", "Геометрия", "Вероятность и статистика", "География",
+        "Физика", "Биология", "Химия", "История", "Обществознание",
+        "Русский язык", "Литература", "Английский язык", "Информатика",
+        "Технология", "ОБЖ", "Физкультура", "ИЗО", "Музыка"
+    )
+
+    fun fetch(context: Context): HomeworkData {
         return try {
             val file = File(context.filesDir, "page.html")
             if (!file.exists() || file.length() < 100) {
-                "Открой приложение и подожди, пока загрузится дневник"
+                HomeworkData("Открой приложение", "Подожди, пока загрузится дневник", emptyList())
             } else {
                 parse(file.readText(Charsets.UTF_8))
             }
         } catch (e: Exception) {
-            "Ошибка: \${e.message}"
+            HomeworkData("Ошибка", e.message ?: "неизвестно", emptyList())
         }
     }
 
-    private fun parse(html: String): String {
+    private fun parse(html: String): HomeworkData {
         val doc = Jsoup.parse(html)
         val text = doc.body()?.text() ?: ""
         if (text.isBlank()) {
-            return "Страница пустая — открой приложение и подожди пару секунд"
+            return HomeworkData("Страница пустая", "Открой приложение и подожди пару секунд", emptyList())
         }
 
         val matches = dayRegex.findAll(text).toList()
         if (matches.isEmpty()) {
-            return "Заголовки дней не найдены. Начало страницы:\n" + text.take(200)
+            return HomeworkData("Заголовки не найдены", text.take(200), emptyList())
         }
 
-        // вычисляем дату "завтра"
-        val tomorrow = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, 1)
-        }
-        val tomorrowStr = SimpleDateFormat("dd.MM", Locale.ROOT).format(tomorrow.time)
+        val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+        val tomorrowStr = SimpleDateFormat("d.M", Locale.ROOT).format(tomorrow.time)
         val tomorrowName = getDayName(tomorrow.get(Calendar.DAY_OF_WEEK))
 
-        // ищем совпадение по имени дня и дате
         for (m in matches) {
             val day = m.value.trim()
-            // проверяем, что день недели и дата совпадают с "завтра"
-            if (day.startsWith(tomorrowName) && day.endsWith(tomorrowStr)) {
-                val start = m.range.last + 1
-                val end = if (matches.indexOf(m) + 1 < matches.size) {
-                    matches[matches.indexOf(m) + 1].range.first
-                } else {
-                    text.length
-                }
-                var chunk = text.substring(start, end).trim()
-                chunk = chunk.replace("Без задания", "").trim()
+            val dayName = day.substringBefore(" ").lowercase()
 
-                if (chunk.isNotEmpty()) {
-                    return "📅 $day\n   $chunk"
-                } else {
-                    return "На $tomorrowName ($tomorrowStr) заданий нет"
-                }
+            if (dayName != tomorrowName.lowercase()) continue
+            // Дата может быть с нулём или без: 5.1 и 05.01 — сравниваем числа
+            val datePart = day.substringAfter("-", "").trim()
+            val dayDate = datePart.split(".")
+            val tomDate = tomorrowStr.split(".")
+            val dateOk = dayDate.size == 2 && tomDate.size == 2 &&
+                dayDate[0].toIntOrNull() == tomDate[0].toIntOrNull() &&
+                dayDate[1].toIntOrNull() == tomDate[1].toIntOrNull()
+            if (!dateOk) continue
+
+            val start = m.range.last + 1
+            val end = if (matches.indexOf(m) + 1 < matches.size) {
+                matches[matches.indexOf(m) + 1].range.first
+            } else {
+                text.length
             }
+            var chunk = text.substring(start, end).trim()
+            chunk = chunk.replace("Без задания", "").trim()
+
+            // Достаём предметы в порядке появления в тексте
+            val lower = chunk.lowercase()
+            val found = mutableListOf<Pair<Int, String>>()
+            for (name in subjectNames) {
+                val idx = lower.indexOf(name.lowercase())
+                if (idx >= 0) found.add(idx to name)
+            }
+            found.sortBy { it.first }
+            val subjects = mutableListOf<String>()
+            for (p in found) if (p.second !in subjects) subjects.add(p.second)
+
+            if (chunk.isEmpty()) {
+                return HomeworkData(day, "Заданий нет", emptyList())
+            }
+            return HomeworkData(day, chunk, subjects)
         }
 
-        return "Завтра ($tomorrowName, $tomorrowStr) не найдено в сохранённой странице"
+        return HomeworkData("Завтра ($tomorrowName)", "Нет в сохранённой странице — открой приложение", emptyList())
     }
 
     private fun getDayName(dayOfWeek: Int): String = when (dayOfWeek) {
