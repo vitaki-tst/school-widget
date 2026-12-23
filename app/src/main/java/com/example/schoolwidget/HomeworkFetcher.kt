@@ -8,6 +8,13 @@ import org.jsoup.Jsoup
 object HomeworkFetcher {
     const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
 
+    // Заголовок дня вида "Четверг - 24.12"
+    private val dayRegex = Regex(
+        "^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*-\\s*\\d{1,2}\\.\\d{1,2}$"
+    )
+    // Эти дни не показываем
+    private val skipDays = setOf("суббота", "воскресенье")
+
     fun fetch(): String = try {
         val cookies = CookieManager.getInstance().getCookie(HOMEWORK_URL)
         val builder = Request.Builder().url(HOMEWORK_URL)
@@ -27,30 +34,30 @@ object HomeworkFetcher {
         val result = StringBuilder()
         var foundAny = false
 
-        // Заголовки дат вида "Четверг - 24.12"
-        val dateRegex = Regex("^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*-\\s*\\d{1,2}\\.\\d{1,2}$")
+        for (el in doc.select("h2, h3, strong, b, .title, .date-header")) {
+            val text = el.text().trim()
+            if (!dayRegex.matches(text)) continue
 
-        for (dateEl in doc.select("h3, h2, .title, .date-header, strong, b")) {
-            val dateText = dateEl.text().trim()
-            if (!dateRegex.matches(dateText)) continue
+            val dayName = text.substringBefore(" ").lowercase()
+            if (dayName in skipDays) continue
+
             foundAny = true
-            result.appendLine(dateText)
+            result.appendLine("📅 $text")
 
-            var node: org.jsoup.nodes.Element? = dateEl.nextElementSibling()
-            var count = 0
-            while (node != null && count < 12) {
-                val text = node.text().trim()
-                if (dateRegex.matches(text)) break
-                if (text.isNotEmpty() && text.length < 400) {
-                    result.appendLine("  $text")
-                    count++
-                }
+            // Собираем блоки до следующего заголовка дня
+            var node: org.jsoup.nodes.Element? = el.nextElementSibling()
+            var guard = 0
+            while (node != null && guard < 40) {
+                val t = node.text().trim()
+                if (dayRegex.matches(t)) break
+                if (t.isNotEmpty() && t.length < 500) result.appendLine("   $t")
                 node = node.nextElementSibling()
+                guard++
             }
             result.appendLine()
         }
 
         return if (foundAny) result.toString()
-        else "Домашка не найдена в тексте страницы — пришли скриншот, поправлю парсер"
+        else "Домашка не найдена — открой приложение и проверь страницу"
     }
 }
