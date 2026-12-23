@@ -7,8 +7,14 @@ import android.widget.RemoteViews
 
 class ScheduleWidget : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) updateOne(context, appWidgetManager, id)
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        for (id in appWidgetIds) {
+            updateOne(context, appWidgetManager, id)
+        }
     }
 
     private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
