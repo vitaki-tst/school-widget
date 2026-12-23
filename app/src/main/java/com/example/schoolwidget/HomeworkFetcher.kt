@@ -8,8 +8,9 @@ object HomeworkFetcher {
 
     const val HOMEWORK_URL = "https://pwa.kiasuo.ru/"
 
+    // День может быть записан с обычным или длинным тире
     private val dayRegex = Regex(
-        "^(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*-\\s*\\d{1,2}\\.\\d{1,2}$"
+        "(Понедельник|Вторник|Среда|Четверг|Пятница|Суббота|Воскресенье)\\s*[–—-]\\s*\\d{1,2}\\.\\d{1,2}"
     )
     private val skipDays = setOf("суббота", "воскресенье")
 
@@ -28,37 +29,39 @@ object HomeworkFetcher {
 
     private fun parse(html: String): String {
         val doc = Jsoup.parse(html)
-        val result = StringBuilder()
-        var foundAny = false
-
-        for (el in doc.select("h2, h3, strong, b, .title, .date-header")) {
-            val text = el.text().trim()
-            if (!dayRegex.matches(text)) continue
-
-            val dayName = text.substringBefore(" ").lowercase()
-            if (dayName in skipDays) continue
-
-            foundAny = true
-            result.appendLine("📅 $text")
-
-            var node: org.jsoup.nodes.Element? = el.nextElementSibling()
-            var guard = 0
-            while (node != null && guard < 40) {
-                val t = node.text().trim()
-                if (dayRegex.matches(t)) break
-                if (t.isNotEmpty() && t.length < 500) {
-                    result.appendLine("   $t")
-                }
-                node = node.nextElementSibling()
-                guard++
-            }
-            result.appendLine()
+        val text = doc.body()?.text() ?: ""
+        if (text.isBlank()) {
+            return "Страница пустая — открой приложение и подожди пару секунд"
         }
 
-        return if (foundAny) {
-            result.toString()
+        val matches = dayRegex.findAll(text).toList()
+        if (matches.isEmpty()) {
+            // Отладка: показываем начало сохранённого текста, чтобы понять, что там
+            return "Заголовки дней не найдены. Начало страницы:\n" + text.take(200)
+        }
+
+        val result = StringBuilder()
+        for (i in matches.indices) {
+            val day = matches[i].value.trim()
+            val dayName = day.substringBefore(" ").lowercase()
+            if (dayName in skipDays) continue
+
+            val start = matches[i].range.last + 1
+            val end = if (i + 1 < matches.size) matches[i + 1].range.first else text.length
+            var chunk = text.substring(start, end).trim()
+            chunk = chunk.replace("Без задания", "").trim()
+
+            if (chunk.isNotEmpty()) {
+                result.appendLine("📅 $day")
+                result.appendLine("   $chunk")
+                result.appendLine()
+            }
+        }
+
+        return if (result.isEmpty()) {
+            "На ближайшие дни заданий нет"
         } else {
-            "Домашка не найдена — открой приложение, прокрути дневник и попробуй снова"
+            result.toString()
         }
     }
 }
