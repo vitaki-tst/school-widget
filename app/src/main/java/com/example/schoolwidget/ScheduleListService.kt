@@ -9,14 +9,16 @@ import java.util.*
 
 class ScheduleListService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsService.RemoteViewsFactory =
-        LessonFactory(this)
+        LessonFactory(this, intent)
 }
 
-class LessonFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
+class LessonFactory(
+    private val context: Context,
+    private val intent: Intent
+) : RemoteViewsService.RemoteViewsFactory {
 
     private data class Lesson(val time: String, val subject: String)
     private val items = mutableListOf<Lesson>()
-    private var widgetId = -1
 
     override fun onCreate() {}
     override fun onDestroy() {}
@@ -26,9 +28,9 @@ class LessonFactory(private val context: Context) : RemoteViewsService.RemoteVie
     override fun hasStableIds(): Boolean = false
 
     override fun onDataSetChanged() {
-        widgetId = intent?.getIntExtra(
+        val widgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID, -1
-        ) ?: -1
+        )
 
         val offset = if (widgetId >= 0) {
             context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
