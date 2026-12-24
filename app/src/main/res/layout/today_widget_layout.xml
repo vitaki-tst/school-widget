@@ -3,95 +3,37 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#221F33"
+    android:background="@drawable/widget_background"
     android:padding="12dp">
 
     <TextView
         android:id="@+id/today_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
+        android:textSize="17sp"
         android:textStyle="bold"
-        android:text="Уроки сегодня"/>
-
-    <TextView
-        android:id="@+id/today_row1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
         android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
+        android:paddingBottom="8dp" />
 
-    <TextView
-        android:id="@+id/today_row2"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-    <TextView
-        android:id="@+id/today_row3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
+        <ListView
+            android:id="@+id/today_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="6dp" />
 
-    <TextView
-        android:id="@+id/today_row4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
-
-    <TextView
-        android:id="@+id/today_row5"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
-
-    <TextView
-        android:id="@+id/today_row6"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
-
-    <TextView
-        android:id="@+id/today_row7"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
-
-    <TextView
-        android:id="@+id/today_row8"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#332E4A"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"/>
+        <TextView
+            android:id="@+id/today_empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="Расписание на этот день не задано"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+    </FrameLayout>
 </LinearLayout>
