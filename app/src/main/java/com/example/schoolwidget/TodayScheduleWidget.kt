@@ -17,10 +17,16 @@ class TodayScheduleWidget : AppWidgetProvider() {
             "11:40", "12:25", "13:15", "14:10"
         )
 
-        // Расписание по дням. Держи в том же виде, что и в ScheduleWidget.kt!
+        // Расписание 8А по дням. Пустая строка "" = свободный урок.
         private val weekSchedule = mapOf(
-            "четверг" to listOf("Физика", "Геометрия", "География", "Алгебра", "Биология"),
-            "пятница" to listOf("Информатика", "Алгебра", "Физкультура", "Английский язык", "Литература", "Классный час")
+            "четверг" to listOf(
+                "Физика", "Физика", "Геометрия", "Алгебра",
+                "Геометрия", "Физкультура", "География"
+            ),
+            "пятница" to listOf(
+                "", "", "Обществознание", "Алгебра",
+                "Русский язык", "Классный час"
+            )
         )
     }
 
@@ -48,20 +54,27 @@ class TodayScheduleWidget : AppWidgetProvider() {
             R.id.today_row5, R.id.today_row6, R.id.today_row7, R.id.today_row8
         )
 
-        val schedule = weekSchedule[dayName]
+        // Ключ приводим к нижнему регистру — он должен совпадать с ключами карты
+        val schedule = weekSchedule[dayName.lowercase()]
 
-        if (schedule == null) {
+        if (schedule == null || schedule.isEmpty()) {
             views.setTextViewText(R.id.today_row1, "Расписание на этот день не задано")
             views.setViewVisibility(R.id.today_row1, View.VISIBLE)
             for (i in 1 until rows.size) views.setViewVisibility(rows[i], View.GONE)
         } else {
-            for (i in rows.indices) {
-                if (i < schedule.size) {
-                    views.setViewVisibility(rows[i], View.VISIBLE)
-                    views.setTextViewText(rows[i], lessonTimes[i] + "  " + schedule[i])
-                } else {
-                    views.setViewVisibility(rows[i], View.GONE)
-                }
+            var rowIndex = 0
+            for (i in schedule.indices) {
+                if (rowIndex >= rows.size) break
+                if (schedule[i].isBlank()) continue // свободный урок — строку прячем
+
+                views.setViewVisibility(rows[rowIndex], View.VISIBLE)
+                views.setTextViewText(rows[rowIndex], lessonTimes[i] + "  " + schedule[i])
+                rowIndex++
+            }
+            // Прячем оставшиеся незанятые строки
+            while (rowIndex < rows.size) {
+                views.setViewVisibility(rows[rowIndex], View.GONE)
+                rowIndex++
             }
         }
 
