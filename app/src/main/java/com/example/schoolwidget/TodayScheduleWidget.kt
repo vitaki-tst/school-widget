@@ -37,10 +37,11 @@ class TodayScheduleWidget : AppWidgetProvider() {
     private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
         val views = RemoteViews(context.packageName, R.layout.today_widget_layout)
 
-        val cal = Calendar.getInstance()
+        // Берём ЗАВТРА
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
         val dayName = getDayName(cal.get(Calendar.DAY_OF_WEEK))
         val dateStr = SimpleDateFormat("d.MM", Locale.ROOT).format(cal.time)
-        views.setTextViewText(R.id.today_title, "📅 $dayName, $dateStr")
+        views.setTextViewText(R.id.today_title, "📅 Завтра: $dayName, $dateStr")
 
         val rows = listOf(
             R.id.today_row1, R.id.today_row2, R.id.today_row3, R.id.today_row4,
@@ -54,26 +55,10 @@ class TodayScheduleWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.today_row1, View.VISIBLE)
             for (i in 1 until rows.size) views.setViewVisibility(rows[i], View.GONE)
         } else {
-            val now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-            val colorDefault = 0xFF332E4A.toInt()
-            val colorCurrent = 0xFF6C5CA8.toInt()
-
             for (i in rows.indices) {
                 if (i < schedule.size) {
-                    val startMin = toMinutes(lessonTimes[i])
-                    val endMin = if (i + 1 < schedule.size) {
-                        toMinutes(lessonTimes[i + 1])
-                    } else {
-                        startMin + 45
-                    }
-                    val isCurrent = now >= startMin && now < endMin
-
                     views.setViewVisibility(rows[i], View.VISIBLE)
                     views.setTextViewText(rows[i], lessonTimes[i] + "  " + schedule[i])
-                    views.setInt(
-                        rows[i], "setBackgroundColor",
-                        if (isCurrent) colorCurrent else colorDefault
-                    )
                 } else {
                     views.setViewVisibility(rows[i], View.GONE)
                 }
@@ -81,13 +66,6 @@ class TodayScheduleWidget : AppWidgetProvider() {
         }
 
         manager.updateAppWidget(id, views)
-    }
-
-    private fun toMinutes(time: String): Int {
-        val parts = time.split(":")
-        val h = parts[0].toIntOrNull() ?: 0
-        val m = parts[1].toIntOrNull() ?: 0
-        return h * 60 + m
     }
 
     private fun getDayName(dayOfWeek: Int): String = when (dayOfWeek) {
