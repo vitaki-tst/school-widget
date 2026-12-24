@@ -1,5 +1,6 @@
 package com.example.schoolwidget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -15,6 +16,7 @@ class LessonFactory(private val context: Context) : RemoteViewsService.RemoteVie
 
     private data class Lesson(val time: String, val subject: String)
     private val items = mutableListOf<Lesson>()
+    private var widgetId = -1
 
     override fun onCreate() {}
     override fun onDestroy() {}
@@ -24,10 +26,20 @@ class LessonFactory(private val context: Context) : RemoteViewsService.RemoteVie
     override fun hasStableIds(): Boolean = false
 
     override fun onDataSetChanged() {
-        items.clear()
-        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+        widgetId = intent?.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID, -1
+        ) ?: -1
+
+        val offset = if (widgetId >= 0) {
+            context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+                .getInt("day_offset_$widgetId", 0)
+        } else 0
+
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
         val dayName = ScheduleData.dayName(cal.get(Calendar.DAY_OF_WEEK))
         val schedule = ScheduleData.weekSchedule[dayName.lowercase()] ?: emptyList()
+
+        items.clear()
         for (i in schedule.indices) {
             val subject = schedule[i]
             if (subject.isBlank()) continue
